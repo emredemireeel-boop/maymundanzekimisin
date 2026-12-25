@@ -1,3 +1,4 @@
+import 'mirror_trail.dart' show MirrorEntry;
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -265,6 +266,8 @@ class LabHome extends StatelessWidget {
           gap(10),
           action('Kaldığın yerden devam et', resume, icon: Icons.play_arrow),
         ],
+        const SizedBox(height:12),
+        const MirrorEntry(),
         gap(22),
         Text('Tuzak seç', style: font(23)),
         gap(12),

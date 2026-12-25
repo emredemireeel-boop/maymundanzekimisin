@@ -1,3 +1,4 @@
+import 'mirror_trail.dart' show MirrorEntry;
 import 'lab_screen.dart';
 import 'dart:ui';
 import 'dart:math' as math;
@@ -676,6 +677,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
         const SizedBox(height: 14),
 
+        const SizedBox(height:12),
+        const MirrorEntry(),
         // ── 🎮 Arkadaşlarınla Oyna ──
         _PrimaryActionButton(
           icon: Icons.people_rounded,
