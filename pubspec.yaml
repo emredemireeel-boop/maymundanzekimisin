@@ -15,7 +15,8 @@ dependencies:
   shared_preferences: ^2.3.4
   share_plus: ^11.1.0
   audioplayers: ^6.1.0
-  google_mobile_ads: ^9.0.0
+  # 9.1.0 imports GoogleMobileAds_Beta.h outside the iOS module map.
+  google_mobile_ads: 9.0.0
   in_app_review: ^2.0.12
   flutter_localizations:
     sdk: flutter
