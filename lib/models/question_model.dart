@@ -128,13 +128,40 @@ extension IQLevelExtension on IQLevel {
 }
 
 /// Soru modeli – Senaryo tabanlı, 6 seçenekli
+enum Lab { intuition, attention, reflex, logic, space, mystery }
+
+enum Task { text, memory, ink, drawing }
+
 class Question {
+  final Lab? lab;
+  final Task task;
+  final String bias;
+  final List<int> data;
+  final String explanation;
+  // Null explicitly denotes an unmeasured rate, never an invented percentage.
+  final double? trapRate;
+  String get insight => explanation;
+  Question ordered(List<String> choices, int key) => Question(
+    id: id,
+    category: category,
+    scenario: scenario,
+    options: choices,
+    correctIndex: key,
+    explanation: explanation,
+    trapRate: trapRate,
+    lab: lab,
+    task: task,
+    bias: bias,
+    data: data,
+    timeLimitSeconds: timeLimitSeconds,
+  );
+
   final String id;
   final QuestionCategory category;
   final String scenario;
   final List<String> options;
   final int correctIndex;
-  final String insight;
+
   final int timeLimitSeconds;
 
   const Question({
@@ -143,7 +170,12 @@ class Question {
     required this.scenario,
     required this.options,
     required this.correctIndex,
-    required this.insight,
+    required this.explanation,
+    required this.trapRate,
+    this.lab,
+    this.bias = '',
+    this.task = Task.text,
+    this.data = const [],
     this.timeLimitSeconds = 45,
   });
 
@@ -171,7 +203,8 @@ class Question {
       scenario: map['scenario'] as String,
       options: List<String>.from(map['options'] as List),
       correctIndex: map['correctIndex'] as int,
-      insight: map['insight'] as String,
+      explanation: (map['explanation'] ?? map['insight']) as String,
+      trapRate: (map['trapRate'] as num?)?.toDouble(),
       timeLimitSeconds: explicitTime ?? defaultTime,
     );
   }

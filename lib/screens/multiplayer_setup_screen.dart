@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import '../models/game_state.dart';
+import '../data/lab.dart';
+import '../services/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:zihin_tuzaklari/l10n/app_text.dart';
 import 'package:zihin_tuzaklari/config/app_colors.dart';
@@ -73,8 +77,14 @@ class _MultiplayerSetupScreenState extends State<MultiplayerSetupScreen>
       return;
     }
 
-    final questions = QuestionBank.getAllQuestions();
+    final questions = AppLanguage.instance.code == 'tr'
+        ? List.of(stories)
+        : QuestionBank.getAllQuestions();
     questions.shuffle();
+    final history = context.read<GameState>().recent;
+    questions.sort(
+      (a, b) => history.indexOf(a.id).compareTo(history.indexOf(b.id)),
+    );
     final selectedQuestions = questions.take(20).toList();
 
     Navigator.pushReplacement(

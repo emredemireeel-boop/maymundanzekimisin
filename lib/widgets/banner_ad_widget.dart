@@ -50,10 +50,18 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     _isLoading = true;
 
     // Ekran genişliğine göre adaptive banner boyutu hesapla
-    final width = MediaQuery.of(context).size.width.truncate();
+    final width =
+        (MediaQuery.sizeOf(context).width -
+                MediaQuery.paddingOf(context).horizontal)
+            .floor();
+    if (width < 300) {
+      _isLoading = false;
+      return;
+    }
     final adSize = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
 
     // Adaptive boyut alınamazsa standart banner kullan
+    if (!mounted) return;
     final size = adSize ?? AdSize.banner;
 
     final ad = BannerAd(
@@ -100,10 +108,13 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
     return SafeArea(
       top: false,
       // Gesture navigation bar + banner'ı içine al
-      child: SizedBox(
-        width: _adSize!.width.toDouble(),
-        height: _adSize!.height.toDouble(),
-        child: AdWidget(ad: _bannerAd!),
+      child: Center(
+        heightFactor: 1,
+        child: SizedBox(
+          width: _adSize!.width.toDouble(),
+          height: _adSize!.height.toDouble(),
+          child: AdWidget(ad: _bannerAd!),
+        ),
       ),
     );
   }

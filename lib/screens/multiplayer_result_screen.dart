@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:zihin_tuzaklari/l10n/app_text.dart';
-import 'package:confetti/confetti.dart';
+import '../widgets/burst.dart';
 import 'package:zihin_tuzaklari/config/app_colors.dart';
 import 'package:zihin_tuzaklari/screens/home_screen.dart';
 import 'package:zihin_tuzaklari/screens/multiplayer_setup_screen.dart';
@@ -25,8 +25,6 @@ class MultiplayerResultScreen extends StatefulWidget {
 }
 
 class _MultiplayerResultScreenState extends State<MultiplayerResultScreen> {
-  late ConfettiController _confettiController;
-
   static const List<Color> playerColors = [
     Color(0xFF6366F1),
     Color(0xFFFF6B35),
@@ -52,23 +50,6 @@ class _MultiplayerResultScreenState extends State<MultiplayerResultScreen> {
     '🐺',
     '🦅',
   ];
-
-  @override
-  void initState() {
-    super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 4),
-    );
-    Future.delayed(const Duration(milliseconds: 500), () {
-      _confettiController.play();
-    });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
-  }
 
   List<int> get _rankedIndices {
     final indices = List.generate(widget.playerNames.length, (i) => i);
@@ -278,7 +259,10 @@ class _MultiplayerResultScreenState extends State<MultiplayerResultScreen> {
                               ),
                               const SizedBox(width: 10),
                               // Emoji
-                              AppText(emoji, style: const TextStyle(fontSize: 28)),
+                              AppText(
+                                emoji,
+                                style: const TextStyle(fontSize: 28),
+                              ),
                               const SizedBox(width: 12),
                               // Name
                               Expanded(
@@ -436,24 +420,7 @@ class _MultiplayerResultScreenState extends State<MultiplayerResultScreen> {
             ),
 
             // ── Konfeti ──
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConfettiWidget(
-                confettiController: _confettiController,
-                blastDirectionality: BlastDirectionality.explosive,
-                numberOfParticles: 30,
-                maxBlastForce: 15,
-                minBlastForce: 5,
-                gravity: 0.2,
-                colors: const [
-                  AppColors.primary,
-                  AppColors.accent,
-                  AppColors.amber,
-                  AppColors.correct,
-                  AppColors.categoryLogic,
-                ],
-              ),
-            ),
+            Align(alignment: Alignment.topCenter, child: const Burst()),
           ],
         ),
       ),

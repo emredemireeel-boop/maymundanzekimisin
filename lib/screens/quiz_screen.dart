@@ -1,3 +1,4 @@
+import 'lab_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:zihin_tuzaklari/l10n/app_text.dart';
 
@@ -110,6 +111,7 @@ class _QuizScreenState extends State<QuizScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameState>();
+    if (game.currentQuestion?.lab != null) return const LabRound();
     final question = game.currentQuestion;
 
     if (question == null) {

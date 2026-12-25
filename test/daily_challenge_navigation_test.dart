@@ -29,8 +29,7 @@ void main() {
     // Keep this assertion close to the tap so a missing action is visible.
     expect(find.byType(HomeScreen), findsOneWidget);
     final daily = find.byWidgetPredicate(
-      (widget) =>
-          widget is AppText && widget.data == '🧬 Günün Zihin Düellosu',
+      (widget) => widget is AppText && widget.data == '🧬 Günün Zihin Düellosu',
     );
     await tester.ensureVisible(daily);
     await tester.pump();

@@ -13,6 +13,7 @@ class AppLanguage extends ChangeNotifier {
 
   String get code {
     if (_selectedCode != null) return _selectedCode!;
+    if (Uri.base.queryParameters['oyna'] == '1') return 'tr';
     final deviceCode =
         WidgetsBinding.instance.platformDispatcher.locale.languageCode;
     return supportedCodes.contains(deviceCode) ? deviceCode : 'en';

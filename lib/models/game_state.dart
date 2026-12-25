@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../data/lab.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -106,6 +107,7 @@ class GameState extends ChangeNotifier {
   List<GameResult> get history => _history;
   Map<QuestionCategory, int> get lifetimeCorrect => _lifetimeCorrect;
   Map<QuestionCategory, int> get lifetimeSolved => _lifetimeSolved;
+  bool get todayDone => _lastDailyCompleted == _dateKey(DateTime.now());
   bool get isDailyChallenge => _isDailyChallenge;
   int get dailyStreak => _dailyStreak;
   Map<QuestionCategory, int> get categoryScore => _categoryScore;
@@ -150,26 +152,73 @@ class GameState extends ChangeNotifier {
   // ═══════════════════════════════════════════════════════════════════
   // ── YENİ OYUN BAŞLAT ──
   // ═══════════════════════════════════════════════════════════════════
-  void startGame(List<Question> questions) {
-    _gameLanguageCode = AppLanguage.instance.code;
-    _isDailyChallenge = false;
+  List<String> recent = [];
+  final attempts = <String, bool>{};
+  final wins = List.filled(5, 0), plays = List.filled(5, 0);
+  int chain = 0, broken = 0;
+  bool savedChain = false, record = false, usedReward = false, hint = false;
+  final bestMs = <int, int>{};
+  int get size => currentQuestion!.data.where((n) => n > 0).length;
+  int axis(Question q) => switch (q.lab!) {
+    Lab.intuition => 3,
+    Lab.attention => 0,
+    Lab.logic => 1,
+    Lab.space => 0,
+    Lab.mystery => 1,
+    Lab.reflex => q.task == Task.ink ? 4 : 2,
+  };
+  String group(Question q) => '${q.task.name}_${q.lab!.name}:';
+  (int, int) rate(Question q) {
+    final results = attempts.entries.where((e) => e.key.startsWith(group(q)));
+    return (results.where((e) => !e.value).length, results.length);
+  }
+
+  void protect() {
+    if (!isAnswered || isCorrect || broken == 0 || savedChain) return;
+    chain = broken;
+    broken = 0;
+    savedChain = true;
+    usedReward = true;
+    _saveCurrentGame();
+    notifyListeners();
+  }
+
+  void hintUsed() {
+    usedReward = true;
+    hint = true;
+    _saveCurrentGame();
+    notifyListeners();
+  }
+
+  void remember(String id) {
+    recent.remove(id);
+    recent.add(id);
+    if (recent.length > 200) recent.removeAt(0);
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (p) => p.setStringList('lab_recent', recent),
+      ),
+    );
+  }
+
+  void startGame(List<Question> questions, {bool daily = false}) {
+    if (questions.isEmpty) return;
+    chain = broken = 0;
+    hint = savedChain = record = usedReward = false;
+    _gameLanguageCode = questions.first.lab != null
+        ? 'tr'
+        : AppLanguage.instance.code;
+    _isDailyChallenge = daily;
     final rng = Random();
-    _questions = List.from(questions)..shuffle(rng);
+    _questions = List.of(questions);
+    if (questions.first.lab == null) _questions.shuffle(rng);
 
     // Seçenekleri karıştır
     _questions = _questions.map((q) {
       final correctOption = q.options[q.correctIndex];
       final shuffled = List<String>.from(q.options)..shuffle(rng);
       final newIndex = shuffled.indexOf(correctOption);
-      return Question(
-        id: q.id,
-        category: q.category,
-        scenario: q.scenario,
-        options: shuffled,
-        correctIndex: newIndex,
-        insight: q.insight,
-        timeLimitSeconds: q.timeLimitSeconds,
-      );
+      return q.task == Task.memory ? q : q.ordered(shuffled, newIndex);
     }).toList();
 
     // Magic Square sorusunu ilk kez oynayanlar için 3. sıraya (index 2) zorla ekle
@@ -195,6 +244,8 @@ class GameState extends ChangeNotifier {
     _isCorrect = false;
     _selectedIndex = -1;
     _isGameActive = true;
+    _hasSavedGame = true;
+    if (currentQuestion!.lab != null) remember(currentQuestion!.id);
     _categoryScore.clear();
     _categoryTotal.clear();
     _categoryCorrect.clear();
@@ -211,9 +262,7 @@ class GameState extends ChangeNotifier {
 
   /// Her gün her bilişsel alandan bir soru seçilen özgün laboratuvar modu.
   void startDailyChallenge(List<Question> questions) {
-    startGame(questions);
-    _isDailyChallenge = true;
-    notifyListeners();
+    startGame(questions, daily: true);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -243,30 +292,31 @@ class GameState extends ChangeNotifier {
       // Soruları kayıtlı sıraya göre yeniden oluştur
       _questions = [];
       for (int i = 0; i < savedIds.length; i++) {
-        final orig = savedLanguageQuestions.firstWhere(
-          (q) => q.id == savedIds[i],
-          orElse: () => allQuestions.firstWhere((q) => q.id == savedIds[i]),
-        );
-        _questions.add(
-          Question(
-            id: orig.id,
-            category: orig.category,
-            scenario: orig.scenario,
-            options: savedOptions[i],
-            correctIndex: savedCorrectIndices[i],
-            insight: orig.insight,
-            timeLimitSeconds: orig.timeLimitSeconds,
-          ),
-        );
+        final orig = savedIds[i].startsWith('lab_')
+            ? restoreLab(savedIds[i])
+            : savedLanguageQuestions.firstWhere(
+                (q) => q.id == savedIds[i],
+                orElse: () =>
+                    allQuestions.firstWhere((q) => q.id == savedIds[i]),
+              );
+        _questions.add(orig.ordered(savedOptions[i], savedCorrectIndices[i]));
       }
 
       _currentIndex = data['currentIndex'] as int;
       _totalScore = data['totalScore'] as int;
       _correctCount = data['correctCount'] as int;
       _wrongCount = data['wrongCount'] as int;
-      _isAnswered = false;
-      _isCorrect = false;
-      _selectedIndex = -1;
+      _isDailyChallenge = data['daily'] ?? false;
+      _isAnswered =
+          data['answered'] ?? (_correctCount + _wrongCount > _currentIndex);
+      _selectedIndex = data['picked'] ?? -1;
+      _isCorrect = _isAnswered && currentQuestion!.checkAnswer(_selectedIndex);
+      chain = data['chain'] ?? 0;
+      broken = data['broken'] ?? 0;
+      savedChain = data['savedChain'] ?? false;
+      hint = data['hint'] ?? false;
+      usedReward = data['reward'] ?? false;
+      record = data['record'] ?? false;
       _isGameActive = true;
 
       // Kategori totalleri yeniden hesapla
@@ -274,6 +324,15 @@ class GameState extends ChangeNotifier {
       _categoryTotal.clear();
       _categoryCorrect.clear();
       _categorySolved.clear();
+      for (final entry in {
+        'scores': _categoryScore,
+        'correctByCat': _categoryCorrect,
+        'solvedByCat': _categorySolved,
+      }.entries) {
+        if (data[entry.key] != null) {
+          _restoreCategoryMap(data[entry.key], entry.value);
+        }
+      }
       for (final q in _questions) {
         _categoryTotal[q.category] = (_categoryTotal[q.category] ?? 0) + 10;
       }
@@ -287,16 +346,33 @@ class GameState extends ChangeNotifier {
   }
 
   // ── Cevap Ver ──
-  void submitAnswer(int index) {
-    if (_isAnswered) return;
+  void submitAnswer(int index, {int? elapsedMs}) {
+    if (_isAnswered || !_isGameActive) return;
     _timer?.cancel();
     SoundService.instance.stopTickSound();
     _selectedIndex = index;
     _isAnswered = true;
-    _answerTime = (currentQuestion?.timeLimitSeconds ?? 45) - _timeRemaining;
+    _answerTime = (elapsedMs ?? 0) ~/ 1000;
     _isCorrect = currentQuestion!.checkAnswer(index);
 
-    final cat = currentQuestion!.category;
+    final q = currentQuestion!;
+    if (q.lab != null) {
+      broken = _isCorrect ? 0 : chain;
+      chain = _isCorrect ? chain + 1 : 0;
+      final a = axis(q);
+      plays[a]++;
+      if (_isCorrect) wins[a]++;
+      attempts.putIfAbsent(group(q) + q.id, () => _isCorrect);
+      if (_isCorrect &&
+          q.task == Task.memory &&
+          elapsedMs != null &&
+          elapsedMs > 0 &&
+          elapsedMs < (bestMs[size] ?? 1 << 30)) {
+        record = true;
+        bestMs[size] = elapsedMs;
+      }
+    }
+    final cat = q.category;
     _categorySolved[cat] = (_categorySolved[cat] ?? 0) + 1;
     _lifetimeSolved[cat] = (_lifetimeSolved[cat] ?? 0) + 1;
 
@@ -316,6 +392,7 @@ class GameState extends ChangeNotifier {
 
     // Soruyu çözülmüş olarak işaretle
     _solvedQuestions.add(currentQuestion!.id);
+    if (q.lab == null) remember(q.id);
     _saveSolvedQuestions();
     unawaited(_saveStats());
 
@@ -326,7 +403,10 @@ class GameState extends ChangeNotifier {
   // ── Sonraki Soru ──
   void nextQuestion() {
     if (_currentIndex < _questions.length - 1) {
+      hint = false;
+      broken = 0;
       _currentIndex++;
+      if (currentQuestion!.lab != null) remember(currentQuestion!.id);
       _isAnswered = false;
       _isCorrect = false;
       _selectedIndex = -1;
@@ -347,9 +427,11 @@ class GameState extends ChangeNotifier {
 
   // ── Oyunu Bitir ──
   void endGame() {
+    if (!_isGameActive) return;
     _timer?.cancel();
     SoundService.instance.stopTickSound();
     _isGameActive = false;
+    _hasSavedGame = false;
     _gamesPlayed++;
     if (_totalScore > _bestScore) _bestScore = _totalScore;
 
@@ -361,7 +443,7 @@ class GameState extends ChangeNotifier {
         correct: _correctCount,
         wrong: _wrongCount,
         total: _questions.length,
-        level: iqLevel.title,
+        level: currentQuestion?.lab == null ? iqLevel.title : 'Akıl tuzakları',
         date: DateTime.now(),
       ),
     );
@@ -388,6 +470,14 @@ class GameState extends ChangeNotifier {
   Future<void> _saveCurrentGame() async {
     final prefs = await SharedPreferences.getInstance();
     final data = {
+      for (final e in {
+        'scores': _categoryScore,
+        'correctByCat': _categoryCorrect,
+        'solvedByCat': _categorySolved,
+      }.entries)
+        e.key: jsonEncode({
+          for (final k in e.value.entries) k.key.name: k.value,
+        }),
       'languageCode': _gameLanguageCode,
       'questionIds': _questions.map((q) => q.id).toList(),
       'correctIndices': _questions.map((q) => q.correctIndex).toList(),
@@ -396,20 +486,39 @@ class GameState extends ChangeNotifier {
       'totalScore': _totalScore,
       'correctCount': _correctCount,
       'wrongCount': _wrongCount,
+      'daily': _isDailyChallenge,
+      'answered': _isAnswered,
+      'picked': _selectedIndex,
+      'chain': chain,
+      'broken': broken,
+      'savedChain': savedChain,
+      'hint': hint,
+      'record': record,
+      'reward': usedReward,
     };
     await prefs.setString('savedGame', jsonEncode(data));
-    _hasSavedGame = true;
   }
 
   Future<void> _clearSavedGame() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('savedGame');
-    _hasSavedGame = false;
   }
 
   // ── SharedPreferences ──
   Future<void> loadStats() async {
     final prefs = await SharedPreferences.getInstance();
+    recent = prefs.getStringList('lab_recent') ?? [];
+    final lab = jsonDecode(prefs.getString('lab_profile') ?? '{}') as Map;
+    if (lab.isNotEmpty) {
+      attempts.addAll(Map<String, bool>.from(lab['first']));
+      for (int i = 0; i < 5; i++) {
+        plays[i] = lab['plays'][i];
+        wins[i] = lab['wins'][i];
+      }
+      for (final e in (lab['best'] as Map).entries) {
+        bestMs[int.parse(e.key)] = e.value;
+      }
+    }
     _totalXP = prefs.getInt('totalXP') ?? 0;
     _gamesPlayed = prefs.getInt('gamesPlayed') ?? 0;
     _bestScore = prefs.getInt('bestScore') ?? 0;
@@ -448,6 +557,16 @@ class GameState extends ChangeNotifier {
 
   Future<void> _saveStats() async {
     final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      'lab_profile',
+      jsonEncode({
+        'first': attempts,
+        'plays': plays,
+        'wins': wins,
+        'best': {for (final e in bestMs.entries) e.key.toString(): e.value},
+      }),
+    );
     await prefs.setInt('totalXP', _totalXP);
     await prefs.setInt('gamesPlayed', _gamesPlayed);
     await prefs.setInt('bestScore', _bestScore);

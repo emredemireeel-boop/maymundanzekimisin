@@ -1,37 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Maymundan Zeki Misin?</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            max-width: 760px;
-            margin: 0 auto;
-            padding: 48px 24px;
-            text-align: center;
-            background: #0a0a0a;
-            color: #e0e0e0;
-        }
-        h1 { color: #BB86FC; }
-        p { color: #ccc; line-height: 1.7; }
-        a {
-            display: inline-block;
-            margin: 10px;
-            padding: 12px 18px;
-            border-radius: 10px;
-            color: #0a0a0a;
-            background: #03DAC6;
-            text-decoration: none;
-            font-weight: 600;
-        }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maymundan Zeki Misin? | Zeka Testi ve Akıl Oyunları</title>
+<meta name="description" content="Şaşırtmaca bilmeceler, mantık soruları ve şempanze hafıza testiyle ilk cevabını sına. Stroop renk oyununu dene ve günlük zihin düellosunu çöz.">
+<meta name="theme-color" content="#123a35">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Maymundan Zeki Misin? • Altı akıl oyunu">
+<meta property="og:description" content="İkinciyi geçersen kaçıncı olursun? Sezgini, hafızanı ve dikkatini sına.">
+<meta property="og:image" content="assets/logo.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Maymundan Zeki Misin?">
+<meta name="twitter:description" content="Mantık soruları, dikkat tuzakları ve görsel hafıza testi.">
+<link rel="icon" href="assets/logo.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"MobileApplication","name":"Maymundan Zeki Misin?","applicationCategory":"GameApplication","operatingSystem":"Android, iOS","inLanguage":"tr","description":"Altı modda mantık soruları, dikkat oyunları ve görsel hafıza testi.","downloadUrl":"https://play.google.com/store/apps/details?id=com.zihintuzaklari.zihin_tuzaklari"}</script>
+<style>
+body{margin:0;background:#f6f5ea;color:#123a35;font:17px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 18px}
+header{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:850}img{border-radius:18px}
+h1{font-size:clamp(35px,7vw,59px);line-height:1.04;letter-spacing:-.045em;margin:32px 0 24px}
+section{background:#123a35;color:white;padding:clamp(19px,4vw,34px);border-radius:28px}
+h2{line-height:1.24}small{color:#bdf469;font-weight:800;letter-spacing:.1em}
+button,a.play{border:none;font:inherit;font-weight:750;padding:14px 22px;border-radius:15px;background:#bdf469;color:#123a35;cursor:pointer;margin:4px 4px 4px 0;display:inline-block;text-decoration:none}
+button{background:white}button[disabled]{cursor:default;opacity:.76}button.chosen{background:#ffb291}button.correct{background:#bdf469}a{color:inherit}footer{margin:24px 0;display:flex;gap:16px}
+</style>
 </head>
-<body>
-    <h1>Maymundan Zeki Misin?</h1>
-    <p>Strateji, mantık ve eğlenceyi bir araya getiren mobil bilgi yarışması.</p>
-    <a href="support.html">Destek</a>
-    <a href="privacy_policy.html">Gizlilik Politikası</a>
-</body>
-</html>
+<body><main id="landing">
+<header><img width="56" height="56" alt="" src="assets/logo.png">Maymundan Zeki Misin?</header>
+<h1>İlk fikrine ne kadar güveniyorsun?</h1>
+<section><small>TEK SORULUK ISINMA</small>
+<h2>Bir koşuda ikinci sıradakini geçtin. Şimdi kaçıncısın?</h2>
+<button>Birinci</button><button id="right">İkinci</button><button>Üçüncü</button>
+<p id="feedback" role="status"></p></section>
+<h2>Şaşırtmaca bilmeceler ve mantık soruları</h2>
+<p>Yanlış etiketli kutulardan dedektiflik öykülerine kadar her turda ipucunu ara. Bir yanıt verdiğinde, seni hangi sözcüğün veya varsayımın yanıltabileceğini gör.</p>
+<h2>Şempanze hafıza testi ve Stroop</h2>
+<p>1,5 saniyede sayıların yerini aklında tut. Kutular kapanınca sırayla dokun. Stroop oyununda kelimenin yazıldığı rengi seçmek için dört saniyen var.</p>
+<p>Göz yanılsamaları ve günlük düelloyla devam et. Kişisel rapor bir oyun özeti sunar, klinik bir zekâ testi değildir.</p>
+<a class="play" href="https://play.google.com/store/apps/details?id=com.zihintuzaklari.zihin_tuzaklari">Google Play’den indir</a>
+<footer><a href="support.html">Destek</a><a href="privacy_policy.html">Gizlilik politikası</a></footer>
+</main>
+<script>
+const choices=document.querySelectorAll('section button');
+for(const b of choices)b.onclick=()=>{
+ for(const x of choices)x.disabled=true;
+ b.className='chosen';document.getElementById('right').className='correct';
+ document.getElementById('feedback').textContent=(b.id?'Doğru! ':'İkinci oldun. ')+'Geçtiğin koşucunun yerini aldın. Lider hâlâ önünde.';
+};
+</script>
+</body></html>

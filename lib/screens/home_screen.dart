@@ -1,3 +1,4 @@
+import 'lab_screen.dart';
 import 'dart:ui';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -118,6 +119,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final game = context.watch<GameState>();
+    if (Localizations.localeOf(context).languageCode == 'tr') {
+      return LabHome(resume: () => _resumeGame(context));
+    }
     final screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
@@ -782,6 +786,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final game = context.read<GameState>();
     final allQuestions = QuestionBank.getAllQuestions();
     final success = await game.resumeGame(allQuestions);
+    if (!success && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kayıt açılamadı. Mevcut kayıt korundu.')),
+      );
+    }
     if (success && context.mounted) {
       Navigator.push(
         context,

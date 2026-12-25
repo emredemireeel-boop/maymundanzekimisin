@@ -10,7 +10,7 @@ class SoundService {
 
   bool _soundEnabled = true;
   Timer? _tickTimer;
-  final AudioPlayer _monkeyPlayer = AudioPlayer();
+  AudioPlayer? _monkeyPlayer;
 
   bool get soundEnabled => _soundEnabled;
 
@@ -25,7 +25,7 @@ class SoundService {
     await prefs.setBool('soundEnabled', enabled);
     if (!enabled) {
       stopTickSound();
-      _monkeyPlayer.stop();
+      _monkeyPlayer?.stop();
     }
   }
 
@@ -47,8 +47,9 @@ class SoundService {
   Future<void> playMonkeySound() async {
     if (!_soundEnabled) return;
     try {
-      await _monkeyPlayer.stop();
-      await _monkeyPlayer.play(AssetSource('monkeysound.mp3'));
+      final player = _monkeyPlayer ??= AudioPlayer();
+      await player.stop();
+      await player.play(AssetSource('monkeysound.mp3'));
     } catch (_) {}
   }
 

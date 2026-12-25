@@ -1,7 +1,9 @@
+import '../data/lab.dart';
+import '../services/app_language.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:zihin_tuzaklari/l10n/app_text.dart';
-import 'package:confetti/confetti.dart';
+import '../widgets/burst.dart';
 import 'package:provider/provider.dart';
 import 'package:zihin_tuzaklari/config/app_colors.dart';
 import 'package:zihin_tuzaklari/models/game_state.dart';
@@ -18,31 +20,18 @@ class ResultScreen extends StatefulWidget {
 }
 
 class _ResultScreenState extends State<ResultScreen> {
-  late ConfettiController _confettiController;
-
-  @override
-  void initState() {
-    super.initState();
-    _confettiController = ConfettiController(
-      duration: const Duration(seconds: 3),
-    );
-    Future.delayed(const Duration(milliseconds: 400), () {
-      _confettiController.play();
-    });
-  }
-
-  @override
-  void dispose() {
-    _confettiController.dispose();
-    super.dispose();
-  }
-
   void _startNewGame(BuildContext context) {
     final game = context.read<GameState>();
     final unsolvedQuestions = QuestionBank.getUnsolvedQuestions(
       game.solvedQuestions,
     );
-    game.startGame(unsolvedQuestions);
+    game.startGame(
+      AppLanguage.instance.code == 'tr'
+          ? deck(Lab.intuition, game.recent)
+          : unsolvedQuestions.isEmpty
+          ? QuestionBank.getAllQuestions()
+          : unsolvedQuestions,
+    );
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => const QuizScreen()),
@@ -366,24 +355,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
 
             // ── Konfeti ──
-            Align(
-              alignment: Alignment.topCenter,
-              child: ConfettiWidget(
-                confettiController: _confettiController,
-                blastDirectionality: BlastDirectionality.explosive,
-                numberOfParticles: 30,
-                maxBlastForce: 15,
-                minBlastForce: 5,
-                gravity: 0.2,
-                colors: const [
-                  AppColors.primary,
-                  AppColors.accent,
-                  AppColors.amber,
-                  AppColors.correct,
-                  AppColors.categoryLogic,
-                ],
-              ),
-            ),
+            Align(alignment: Alignment.topCenter, child: const Burst()),
           ],
         ),
       ),

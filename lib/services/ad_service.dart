@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:google_mobile_ads/google_mobile_ads.dart';
-import 'package:app_tracking_transparency/app_tracking_transparency.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:zihin_tuzaklari/config/ad_config.dart';
 
@@ -19,6 +19,7 @@ class AdService {
   // ── STATE ──
   RewardedInterstitialAd? _rewardedInterstitialAd;
   bool _rewardedInterstitialLoading = false;
+  final rewardReady = ValueNotifier(false);
   bool _mobileAdsStarted = false;
   bool _trackingAuthorized = false;
 
@@ -62,8 +63,6 @@ class AdService {
       params,
       () async {
         await _refreshPrivacyOptionsRequirement();
-        await _startAdsIfAllowed();
-
         ConsentForm.loadAndShowConsentFormIfRequired((formError) async {
           if (formError != null) {
             debugPrint(
@@ -95,16 +94,11 @@ class AdService {
     _mobileAdsStarted = true;
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       try {
-        final status = await AppTrackingTransparency.trackingAuthorizationStatus;
-        if (status == TrackingStatus.notDetermined) {
-          // The UMP dialog has just closed; let iOS finish dismissing it.
-          await Future<void>.delayed(const Duration(milliseconds: 300));
-          _trackingAuthorized =
-              await AppTrackingTransparency.requestTrackingAuthorization() ==
-              TrackingStatus.authorized;
-        } else {
-          _trackingAuthorized = status == TrackingStatus.authorized;
-        }
+        _trackingAuthorized =
+            await const MethodChannel(
+              'maymun/tracking',
+            ).invokeMethod<bool>('request') ??
+            false;
       } catch (error) {
         debugPrint('ATT izni alınamadı: $error');
         _trackingAuthorized = false;
@@ -149,7 +143,11 @@ class AdService {
   // ── REWARDED INTERSTITIAL (Ödüllü Geçiş) ──
   // ═══════════════════════════════════════════════════════
   void _loadRewardedInterstitialAd() {
-    if (_rewardedInterstitialLoading) return;
+    if (!_mobileAdsStarted ||
+        _rewardedInterstitialLoading ||
+        _rewardedInterstitialAd != null) {
+      return;
+    }
     _rewardedInterstitialLoading = true;
     RewardedInterstitialAd.load(
       adUnitId: AdConfig.rewardedInterstitialAdUnitId,
@@ -157,6 +155,7 @@ class AdService {
       rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _rewardedInterstitialAd = ad;
+          rewardReady.value = true;
           _rewardedInterstitialLoading = false;
           debugPrint('RewardedInterstitial yüklendi.');
         },
@@ -176,36 +175,44 @@ class AdService {
   /// Reklam hazır değilse yine de yüklenir ve [onNotAvailable] çağrılır.
   void showRewardedInterstitialAd({
     required VoidCallback onRewarded,
+    bool creditAnswers = true,
     VoidCallback? onNotAvailable,
     VoidCallback? onAdClosed,
   }) {
-    if (_rewardedInterstitialAd != null) {
-      _rewardedInterstitialAd!.fullScreenContentCallback =
-          FullScreenContentCallback(
-            onAdShowedFullScreenContent: (_) {
-              _lastFullScreenAdAt = DateTime.now();
-            },
-            onAdDismissedFullScreenContent: (ad) {
-              ad.dispose();
-              _rewardedInterstitialAd = null;
-              _loadRewardedInterstitialAd();
-              onAdClosed?.call();
-            },
-            onAdFailedToShowFullScreenContent: (ad, error) {
-              debugPrint('RewardedInterstitial gösterme hatası: $error');
-              ad.dispose();
-              _rewardedInterstitialAd = null;
-              _loadRewardedInterstitialAd();
-              onAdClosed?.call();
-            },
-          );
-      _rewardedInterstitialAd!.show(
-        onUserEarnedReward: (_, reward) {
-          _freeAnswers += 3;
-          debugPrint('Ödül kazanıldı! Bedava cevap: $_freeAnswers');
-          onRewarded();
+    final active = _rewardedInterstitialAd;
+    if (active != null) {
+      _rewardedInterstitialAd = null;
+      rewardReady.value = false;
+      var closed = false;
+      void finish() {
+        if (closed) return;
+        closed = true;
+        active.dispose();
+        _loadRewardedInterstitialAd();
+        onAdClosed?.call();
+      }
+
+      active.fullScreenContentCallback = FullScreenContentCallback(
+        onAdShowedFullScreenContent: (_) {
+          _lastFullScreenAdAt = DateTime.now();
+        },
+        onAdDismissedFullScreenContent: (ad) {
+          finish();
+        },
+        onAdFailedToShowFullScreenContent: (ad, error) {
+          debugPrint('RewardedInterstitial gösterme hatası: $error');
+          finish();
         },
       );
+      active
+          .show(
+            onUserEarnedReward: (_, reward) {
+              if (creditAnswers) _freeAnswers += 3;
+              debugPrint('Ödül kazanıldı! Bedava cevap: $_freeAnswers');
+              onRewarded();
+            },
+          )
+          .catchError((Object e) => finish());
     } else {
       _loadRewardedInterstitialAd();
       onNotAvailable?.call();
@@ -284,7 +291,13 @@ class AdService {
         onComplete();
       },
     );
-    ad.show();
+    ad.show().catchError((Object error) {
+      if (!_interstitialShowing) return;
+      ad.dispose();
+      _interstitialShowing = false;
+      _loadInterstitialAd();
+      onComplete();
+    });
   }
 
   // ═══════════════════════════════════════════════════════
@@ -376,6 +389,7 @@ class AdService {
     _rewardedInterstitialAd?.dispose();
     _interstitialAd?.dispose();
     _appOpenAd?.dispose();
+    rewardReady.dispose();
     adsReady.dispose();
     privacyOptionsRequired.dispose();
   }

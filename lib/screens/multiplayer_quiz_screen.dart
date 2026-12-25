@@ -1,3 +1,5 @@
+import 'package:provider/provider.dart';
+import '../models/game_state.dart';
 import 'package:flutter/material.dart';
 import 'package:zihin_tuzaklari/l10n/app_text.dart';
 import 'package:zihin_tuzaklari/config/app_colors.dart';
@@ -57,6 +59,7 @@ class _MultiplayerQuizScreenState extends State<MultiplayerQuizScreen>
   @override
   void initState() {
     super.initState();
+    context.read<GameState>().remember(widget.questions.first.id);
     _scores = List.filled(widget.playerNames.length, 0);
     _scoreHistory = [];
     _currentCorrect = List.filled(widget.playerNames.length, false);
@@ -143,6 +146,7 @@ class _MultiplayerQuizScreenState extends State<MultiplayerQuizScreen>
     } else {
       setState(() {
         _currentIndex++;
+        context.read<GameState>().remember(widget.questions[_currentIndex].id);
         _answerRevealed = false;
         _playersMarked = false;
         _currentCorrect = List.filled(widget.playerNames.length, false);
